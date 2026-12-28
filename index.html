@@ -307,7 +307,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 
 <div class="view" id="v-homes" hidden>
   <h2>كل الأسر · <span id="hmonth"></span></h2>
-  <p class="sub">أدخل الأطنان مباشرة إن لزم. اضغط على اسم لفتح فاتورته في لوحة القيادة.</p>
+  <p class="sub">أدخل الأطنان مباشرة إن لزم. اضغط على اسم لفتح فاتورته في لوحة القيادة. زر «السجل القديم» لإدخال الحسابات السابقة لكل أسرة (الأشهر الماضية، المبالغ، وهل أُدّيت).</p>
   <div class="tools">
     <input id="filter" type="search" placeholder="تصفية اللائحة">
     <select id="sort" aria-label="ترتيب حسب">
@@ -360,6 +360,22 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 </main>
 
 <div class="toast" id="toast" hidden role="status"><span id="tmsg"></span><button id="tundo" type="button" hidden>تراجع</button></div>
+<div class="modal" id="hmodal" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="htitle" style="max-width:760px;max-height:92vh;overflow:auto">
+  <div class="who"><h3 id="htitle">السجل القديم</h3><button class="ghost sm" type="button" id="hclose">إغلاق</button></div>
+  <p class="small" style="color:var(--mute);opacity:1;margin-top:0">أدخل الأشهر السابقة من الوصولات القديمة. إذا كان المبلغ مكتوباً في الوصل، اكتبه كما هو ليُعتمد بدل الحساب.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>الشهر</th><th class="n">الدليل السابق</th><th class="n">الدليل الحالي</th><th class="n">الفرق</th><th class="n">المبلغ</th><th>الأداء</th><th></th></tr></thead><tbody id="hbody"></tbody></table></div>
+  <h3 style="margin:16px 0 8px">إضافة شهر</h3>
+  <form class="add" id="hadd" style="margin-top:0">
+    <label>الشهر<input id="hmo" type="month" required></label>
+    <label>الدليل السابق<input id="hprev" type="number" min="0" step="0.1" inputmode="decimal"></label>
+    <label>الدليل الحالي<input id="hcur" type="number" min="0" step="0.1" inputmode="decimal"></label>
+    <label>أو الفرق (طن)<input id="htons" type="number" min="0" step="0.1" inputmode="decimal"></label>
+    <label>المبلغ في الوصل (اختياري)<input id="hamt" type="number" min="0" step="0.5" inputmode="decimal" placeholder="يُحسب تلقائياً"></label>
+    <label>تاريخ الأداء (إن أُدّي)<input id="hpaid" type="date"></label>
+    <button class="prim" type="submit">حفظ هذا الشهر</button>
+  </form>
+  <p id="hcalc" style="margin:8px 0 0"></p>
+</div></div>
 <div class="modal" id="modal" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h3 id="mtitle">نص التذكير</h3><textarea id="mtext" readonly></textarea><div class="ract" style="margin-top:12px"><button class="prim" id="mcopy" type="button">نسخ</button><button class="ghost" id="mclose" type="button">إغلاق</button></div><p class="small" style="color:var(--mute);opacity:1">انسخه وأرسله عبر واتساب أو رسالة، أو اقرأه على الشخص.</p></div></div>
 
 <script>/*! jsPDF 2.5.1 | MIT License | github.com/parallax/jsPDF */
@@ -796,7 +812,7 @@ const tons=(m,mo)=>has(m,mo)?+m.readings[mo]:0;
 const issued=(m,mo)=>(m.rdate&&m.rdate[mo])||nextM(mo)+'-01';
 function status(m,mo){ // one bill
   if(!has(m,mo))return null;
-  const base=bill(tons(m,mo)).total+(+S.mfee||0),p=m.paid&&m.paid[mo];
+  const fx=m.fixed&&m.fixed[mo],base=fx!=null&&fx!==''?+fx:bill(tons(m,mo)).total+(+S.mfee||0),p=m.paid&&m.paid[mo];
   if(p)return{mo,base,paid:true,d:p.d,amt:+p.amt||0,pen:+p.pen||0};
   const days=Math.max(0,ago(issued(m,mo))),late=days>S.late,pen=late?S.fine:0;
   return{mo,base,paid:false,days,late,soon:!late&&days>=S.late-10,pen,due:base+pen,left:S.late-days};
@@ -851,7 +867,7 @@ function rBill(){
   const mt=m.meters&&m.meters[month]!=null?` · الدليل: ${num(m.meters[month])}`:'';
   el.innerHTML=`<div class="who"><h2>${esc(m.name)}</h2><span class="meta">العداد رقم ${esc(m.house||'–')} · ${ml(month)}</span></div>
   ${st?`<div class="big"><span class="amt">${dh(st.base)}</span><span class="tons">${num(t)} طن${mt}</span></div>${tagOf(st)}
-  <div class="seg" style="margin-top:12px">${seg}</div><ul class="lines">${lines}<li><span class="dot" style="background:var(--mute)"></span><span>مراقبة العداد</span><span>${dh(S.mfee)}</span></li></ul><div class="ract" style="margin-top:10px"><a class="ghost sm" style="display:inline-flex;align-items:center;border-radius:10px;padding:0 14px;text-decoration:none;color:inherit" href="#receipts" data-rcpt="${esc(m.id)}">الوصل للطباعة</a></div>`:`<p class="empty">لم يُقرأ العداد بعد لشهر ${ml(month)}. <a href="#round" data-go="${esc(m.id)}">أدخل الدليل في جولة القراءة</a>.</p>`}
+  <div class="seg" style="margin-top:12px">${seg}</div><ul class="lines">${lines}<li><span class="dot" style="background:var(--mute)"></span><span>مراقبة العداد</span><span>${dh(S.mfee)}</span></li></ul><div class="ract" style="margin-top:10px"><a class="ghost sm" style="display:inline-flex;align-items:center;border-radius:10px;padding:0 14px;text-decoration:none;color:inherit" href="#receipts" data-rcpt="${esc(m.id)}">الوصل للطباعة</a><button class="ghost sm" type="button" data-hist="${esc(m.id)}">السجل القديم</button></div>`:`<p class="empty">لم يُقرأ العداد بعد لشهر ${ml(month)}. <a href="#round" data-go="${esc(m.id)}">أدخل الدليل في جولة القراءة</a>.</p>`}
   <div class="hist" aria-label="الأطنان في الأشهر الأخيرة">${hist}</div>${owe}`;
 }
 function rKpis(){
@@ -979,8 +995,48 @@ function rHomes(){
   const f=norm($('#filter').value),s=$('#sort').value;
   let list=members.filter(m=>!f||norm(m.name).includes(f)||norm(m.house)===f);
   list.sort((a,b)=>s==='name'?a.name.localeCompare(b.name,'ar'):s==='bill'?bill(tons(b,month)).total-bill(tons(a,month)).total:s==='owe'?owed(b)-owed(a):(parseFloat(a.house)||1e9)-(parseFloat(b.house)||1e9)||a.name.localeCompare(b.name,'ar'));
-  tb.innerHTML=list.length?list.map(m=>{const st=status(m,month),t=tons(m,month),o=owed(m);return`<tr><td><button type="button" class="nm" data-pick="${esc(m.id)}">${esc(m.name)}</button></td><td>${esc(m.house||'–')}</td><td class="n"><input type="number" min="0" step="0.1" inputmode="decimal" aria-label="أطنان ${esc(m.name)}" data-t="${esc(m.id)}" value="${st?t:''}" placeholder="–"></td><td class="n">${st?`<span class="dot d${tier(t)}"></span> ${dh(st.base)}`:'<span class="miss">لم تُقرأ</span>'}</td><td>${st?(st.paid?'<span class="tag ok">مؤداة</span>':st.late?'<span class="tag late">متأخرة</span>':'<span class="tag due">غير مؤداة</span>'):''}</td><td class="n">${o?`<b>${dh(o)}</b>`:'<span class="miss">0</span>'}</td><td><button type="button" class="x${armed===m.id?' sure':''}" data-del="${esc(m.id)}">${armed===m.id?'متأكد؟ احذف':'حذف'}</button></td></tr>`}).join(''):`<tr><td colspan="7" class="miss">لا توجد أسرة مطابقة.</td></tr>`;
+  tb.innerHTML=list.length?list.map(m=>{const st=status(m,month),t=tons(m,month),o=owed(m);return`<tr><td><button type="button" class="nm" data-pick="${esc(m.id)}">${esc(m.name)}</button></td><td>${esc(m.house||'–')}</td><td class="n"><input type="number" min="0" step="0.1" inputmode="decimal" aria-label="أطنان ${esc(m.name)}" data-t="${esc(m.id)}" value="${st?t:''}" placeholder="–"></td><td class="n">${st?`<span class="dot d${tier(t)}"></span> ${dh(st.base)}`:'<span class="miss">لم تُقرأ</span>'}</td><td>${st?(st.paid?'<span class="tag ok">مؤداة</span>':st.late?'<span class="tag late">متأخرة</span>':'<span class="tag due">غير مؤداة</span>'):''}</td><td class="n">${o?`<b>${dh(o)}</b>`:'<span class="miss">0</span>'}</td><td><div class="ract" style="flex-wrap:nowrap"><button type="button" class="ghost sm" data-hist="${esc(m.id)}">السجل القديم</button><button type="button" class="x${armed===m.id?' sure':''}" data-del="${esc(m.id)}">${armed===m.id?'متأكد؟ احذف':'حذف'}</button></div></td></tr>`}).join(''):`<tr><td colspan="7" class="miss">لا توجد أسرة مطابقة.</td></tr>`;
 }
+/* ---------- old records per household ---------- */
+let histId=null;
+function rHist(){
+  const m=members.find(x=>x.id===histId);if(!m){$('#hmodal').hidden=true;return}
+  $('#htitle').textContent='السجل القديم · '+m.name+' · العداد '+(m.house||'–');
+  const ms_=Object.keys(m.readings||{}).filter(mo=>has(m,mo)).sort().reverse();
+  $('#hbody').innerHTML=ms_.length?ms_.map(mo=>{const b=status(m,mo),pm=lastMeter(m,mo),cur=m.meters&&m.meters[mo]!=null?num(m.meters[mo]):'–';const fx=m.fixed&&m.fixed[mo]!=null&&m.fixed[mo]!=='';
+    return`<tr><td>${ml(mo)}</td><td class="n">${pm?num(pm.v):'–'}</td><td class="n">${cur}</td><td class="n">${num(tons(m,mo))}</td><td class="n">${dh(b.base)}${fx?' <span class="miss">(من الوصل)</span>':''}</td><td>${tagOf(b)}</td><td><div class="ract" style="flex-wrap:nowrap">${b.paid?'':`<button class="okb sm" type="button" data-hpay="${mo}">أُدّي</button>`}<button class="x" type="button" data-hdel="${mo}">حذف</button></div></td></tr>`}).join(''):'<tr><td colspan="7" class="miss">لا توجد أشهر بعد.</td></tr>';
+  hCalc();
+}
+function hVals(){
+  const m=members.find(x=>x.id===histId);const mo=$('#hmo').value,pv=$('#hprev').value.trim(),cv=$('#hcur').value.trim(),tv=$('#htons').value.trim(),av=$('#hamt').value.trim();
+  let t=null;if(pv!==''&&cv!=='')t=Math.round((+cv-+pv)*10)/10;else if(tv!=='')t=+tv;else if(cv!==''&&m&&mo){const pm=lastMeter(m,mo);if(pm)t=Math.round((+cv-pm.v)*10)/10}
+  return{m,mo,pv,cv,t,av};
+}
+function hCalc(){
+  const{m,mo,t,av,pv,cv}=hVals(),el=$('#hcalc');
+  if(m&&mo&&pv===''){const pm=lastMeter(m,mo);$('#hprev').placeholder=pm?num(pm.v):''}
+  if(!mo){el.textContent='اختر الشهر أولاً.';return}
+  if(t!=null&&!(t>=0)){el.innerHTML='<span class="warnline">الدليل الحالي أصغر من السابق.</span>';return}
+  if(t==null&&av===''){el.textContent='أدخل الدليلين، أو الفرق، أو المبلغ المكتوب في الوصل.';return}
+  const calc=t!=null?bill(t).total+S.mfee:null;
+  el.innerHTML=`${ml(mo)}: ${t!=null?'الفرق <b>'+num(t)+' طن</b> · ':''}${av!==''?`المبلغ المعتمد <b>${dh(+av)}</b>${calc!=null&&Math.abs(calc-+av)>0.01?` <span class="miss">(الحساب الحالي يعطي ${dh(calc)})</span>`:''}`:`الواجب <b>${dh(calc)}</b>`}${has(m,mo)?' <span class="warnline">· هذا الشهر موجود وسيُعوَّض</span>':''}`;
+}
+function openHist(id){histId=id;const f=$('#hadd');f.reset();const m=members.find(x=>x.id===id);
+  const first=m&&Object.keys(m.readings||{}).filter(mo=>has(m,mo)).sort()[0];$('#hmo').value=prevM(first||CUR);
+  $('#hmodal').hidden=false;rHist();$('#hmo').focus()}
+$('#hadd').addEventListener('submit',e=>{e.preventDefault();const{m,mo,pv,cv,t,av}=hVals();if(!m||!mo)return;
+  if(t!=null&&!(t>=0))return toast('الدليل الحالي أصغر من السابق');if(t==null&&av==='')return toast('أدخل الأرقام أولاً');
+  const c=copy(m);c.readings[mo]=t!=null?t:0;c.rdate[mo]=c.rdate[mo]||mo+'-28';
+  if(cv!=='')c.meters[mo]=+cv;else delete c.meters[mo];
+  if(pv!==''&&c.meters[prevM(mo)]==null)c.meters[prevM(mo)]=+pv;
+  if(av!=='')c.fixed[mo]=+av;else delete c.fixed[mo];
+  const pd=$('#hpaid').value;if(pd){const base=av!==''?+av:bill(c.readings[mo]).total+S.mfee;c.paid[mo]={d:pd,amt:Math.round(base*100)/100,pen:0}}
+  saveMember(c,'تم حفظ '+ml(mo)+' لـ'+m.name);
+  const nx=nextM(mo);['#hprev','#htons','#hamt','#hpaid'].forEach(s=>$(s).value='');$('#hprev').value=cv;$('#hcur').value='';$('#hmo').value=nx<=CUR?nx:mo;rHist();$('#hcur').focus()});
+['#hmo','#hprev','#hcur','#htons','#hamt'].forEach(s=>$(s).addEventListener('input',hCalc));
+$('#hclose').addEventListener('click',()=>{$('#hmodal').hidden=true;histId=null});
+$('#hmodal').addEventListener('click',e=>{if(e.target.id==='hmodal'){$('#hmodal').hidden=true;histId=null}});
+
 /* ---------- receipts ---------- */
 const PX=8,RW=105,RH=99; // 8 px per mm, receipt cell in mm (6 per A4)
 let rSel=null,fontsOk=false;
@@ -1023,8 +1079,9 @@ function drawReceipt(g,m,mo){
   T(curV,(c1+c2)/2,top+hd+mm(9),fit(curV,mm(18),4.6,700),700,'center');T('طن',(c1+c2)/2,bot-mm(2),2.6,400,'center','#444');
   T(num(t),(c2+c3)/2,top+hd+mm(9),fit(num(t),mm(11),4.6,800),800,'center');T('طن',(c2+c3)/2,bot-mm(2),2.6,400,'center','#444');
   const rh=(bot-top)/3;
+  const isFx=m.fixed&&m.fixed[mo]!=null&&m.fixed[mo]!=='';
   parts.forEach(([x,p],i)=>{const y=top+rh*i;if(i)line(c3,y,L,y,2);T('ش '+(i+1),(c3+c4)/2,y+rh/2+mm(1.2),2.9,700,'center');
-    const txt=x>0?`${num(x)} × ${num(p)} = ${fmt2(x*p)}`:'—';T(txt,c4-mm(2),y+rh/2+mm(1.3),fit(txt,c4-L-mm(4),3.3,700),700,'right',x>0?'#000':'#888')});
+    const txt=isFx?(i?'—':'مبلغ الوصل القديم: '+fmt2(+m.fixed[mo])):x>0?`${num(x)} × ${num(p)} = ${fmt2(x*p)}`:'—';T(txt,c4-mm(2),y+rh/2+mm(1.3),fit(txt,c4-L-mm(4),3.3,700),700,'right',x>0?'#000':'#888')});
   // price list (right) and deadline box (left)
   const{b1,b2,p1,p2,p3}=S;
   [[`من 1 الى ${b1} متر مكعب : ${num(p1)} دراهم`,65.5],[`من ${b1} الى ${b2} متر مكعب : ${num(p2)} دراهم`,69.8],[`من ${b2} متر مكعب فما فوق : ${num(p3)} دراهم`,74.1],[`مراقبة العداد : ${num(S.mfee)} دراهم`,78.4]].forEach(([s,y])=>T(s,R,mm(y),2.7,700));
@@ -1083,7 +1140,7 @@ function renderAll(){rMonths();rTabs();rTariff();if(typeof rStatus==='function')
 let tt;
 function toast(msg,undo){$('#tmsg').textContent=msg;undoFn=undo||null;$('#tundo').hidden=!undo;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,undo?8000:3500)}
 const setStatus=t=>$('#status').textContent=t;
-const copy=m=>({id:m.id,name:m.name,house:m.house||'',readings:{...(m.readings||{})},meters:{...(m.meters||{})},rdate:{...(m.rdate||{})},paid:JSON.parse(JSON.stringify(m.paid||{}))});
+const copy=m=>({id:m.id,name:m.name,house:m.house||'',fixed:{...(m.fixed||{})},readings:{...(m.readings||{})},meters:{...(m.meters||{})},rdate:{...(m.rdate||{})},paid:JSON.parse(JSON.stringify(m.paid||{}))});
 const KEY='water-association-v1';let meta={backup:null};
 function persist(){try{localStorage.setItem(KEY,JSON.stringify({v:1,members,cash,S,meta,saved:new Date().toISOString()}));return true}catch(e){toast('تعذّر الحفظ على هذا الجهاز. حمّل نسخة احتياطية الآن.');return false}}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&Array.isArray(x.members)){members=x.members.map(copy);cash=Array.isArray(x.cash)?x.cash:[];S={...S,...(x.S||{})};meta={...meta,...(x.meta||{})}}}catch(e){toast('تعذّر قراءة البيانات المحفوظة')}}
@@ -1115,6 +1172,9 @@ document.addEventListener('click',e=>{
   if(b=t.closest('[data-m]')){month=b.dataset.m;armed=null;renderAll();return}
   if(b=t.closest('[data-pick]')){pick(b.dataset.pick);return}
   if(b=t.closest('[data-go]')){roundId=b.dataset.go;return}
+  if(b=t.closest('[data-hist]')){openHist(b.dataset.hist);return}
+  if(b=t.closest('[data-hpay]')){const m=members.find(x=>x.id===histId);if(m){const mo=b.dataset.hpay,st=status(m,mo),c=copy(m);c.paid[mo]={d:m.rdate&&m.rdate[mo]||TODAY,amt:Math.round(st.base*100)/100,pen:0};saveMember(c,'سُجّل كمؤدّى: '+ml(mo));rHist()}return}
+  if(b=t.closest('[data-hdel]')){const m=members.find(x=>x.id===histId);if(m){const mo=b.dataset.hdel,c=copy(m);['readings','meters','rdate','paid','fixed'].forEach(k=>delete c[k][mo]);saveMember(c,'حُذف '+ml(mo));rHist()}return}
   if(b=t.closest('[data-rcpt]')){rSel=b.dataset.rcpt;$('#rwhich').value='one';return}
   if(b=t.closest('[data-pay]')){const[i,mo]=b.dataset.pay.split('|');pay(i,mo);return}
   if(b=t.closest('[data-unpay]')){const[i,mo]=b.dataset.unpay.split('|');unpay(i,mo);return}
@@ -1128,7 +1188,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='rin')rCalc()});
 document.addEventListener('change',e=>{if(e.target.id==='rmode'){useTons=e.target.checked;const keep=roundId;rRound();roundId=keep}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='rin'){e.preventDefault();roundSave()}if(e.key==='Escape')$('#modal').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='rin'){e.preventDefault();roundSave()}if(e.key==='Escape'){$('#modal').hidden=true;$('#hmodal').hidden=true}});
 $('#q').addEventListener('input',rSugg);
 $('#rwhich').addEventListener('change',rReceipts);
 $('#rone').addEventListener('input',e=>{const v=norm(e.target.value);const m=members.find(x=>norm(x.name+' · '+x.house)===v)||members.find(x=>norm(x.house)===v)||members.find(x=>v&&norm(x.name).includes(v));if(m&&m.id!==rSel){rSel=m.id;rReceipts()}});
