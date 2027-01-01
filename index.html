@@ -26,6 +26,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--sec);outline:none}
 .top .wrap{display:flex;align-items:center;gap:10px;min-height:62px}
 .top h1{font-size:22px;font-weight:800;flex:1;display:flex;align-items:center;gap:10px}
 .top h1 .ic{width:30px;height:30px}
+.hlogo{width:40px;height:40px;border-radius:11px;box-shadow:0 0 0 2px rgba(255,255,255,.5);flex:none}
 .iconbtn{width:48px;height:48px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.16);color:#fff}
 .iconbtn .ic{width:28px;height:28px}
 .net{font-size:13px;background:rgba(0,0,0,.25);border-radius:20px;padding:2px 10px}
@@ -203,6 +204,24 @@ input.huge{min-height:84px;font-size:40px;font-weight:800;text-align:center;bord
 .bar .lb{display:flex;align-items:center;gap:4px}.bar .lb .ic{width:20px;height:20px;color:var(--red)}
 .diff{font-size:22px;font-weight:800;text-align:center;min-height:36px}
 .pickl{display:grid;gap:6px;max-height:55vh;overflow:auto;margin-top:10px}
+#lock{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#0a63b8,#0e8fb3);color:#fff;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+#lock[hidden]{display:none!important}
+.lbox{width:100%;max-width:360px;text-align:center}
+.licon .ic{width:66px;height:66px}
+.lbox h2{font-size:24px;font-weight:800;margin:4px 0}
+#lmsg{min-height:54px;font-size:18px;font-weight:700;margin:4px 0 8px;display:flex;align-items:center;justify-content:center;gap:6px}
+.pdots{display:flex;gap:14px;justify-content:center;margin-bottom:22px;min-height:24px;direction:ltr}
+.pdots i{width:22px;height:22px;border-radius:50%;border:3px solid #fff}
+.pdots i.on{background:#fff}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;direction:ltr}
+.keypad button{height:72px;border-radius:22px;background:rgba(255,255,255,.18);color:#fff;font-size:32px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.keypad button:active{background:rgba(255,255,255,.35)}
+.keypad button .ic{width:34px;height:34px}
+.keypad .ok{background:#22c55e}
+.keypad button[disabled]{opacity:.35}
+.lnk{color:#fff;text-decoration:underline;margin-top:16px;min-height:48px;font-weight:700;padding:0 12px}
+.reccode{font-size:38px;font-weight:800;letter-spacing:5px;background:#fff;color:#0b2236;border-radius:16px;padding:12px;direction:ltr;margin:8px 0 12px}
+@media(prefers-reduced-motion:no-preference){.shake{animation:sh .35s}@keyframes sh{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}}
 canvas.prev{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
 @media(prefers-reduced-motion:no-preference){.tile,.act,.btn{transition:transform .08s}.tile:active,.act:active,.btn:active{transform:scale(.97)}}
 </style></head><body>
@@ -210,10 +229,18 @@ canvas.prev{width:100%;height:auto;border:1px solid var(--line);border-radius:10
   <a class="iconbtn" id="back" href="#home" aria-label="رجوع" hidden></a>
   <h1 id="title"></h1>
   <span class="net" id="net"></span>
+  <button class="iconbtn" type="button" id="lockbtn" aria-label="قفل التطبيق" hidden></button>
 </div></header>
 <main class="wrap" id="app"></main>
 <nav class="bnav" id="bnav"></nav>
 <div class="dlg" id="dlg" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="dtitle"><div class="head"><h2 id="dtitle"></h2><button class="iconbtn" type="button" id="dclose" aria-label="إغلاق"></button></div><div id="dbody"></div></div></div>
+<div id="lock" hidden><div class="lbox" role="dialog" aria-modal="true" aria-labelledby="lname">
+  <div class="licon" id="licon"></div><h2 id="lname"></h2><p id="lmsg"></p>
+  <div id="lpin"><div class="pdots" id="pdots" aria-live="polite"></div>
+  <div class="keypad" id="keypad"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="back" aria-label="مسح" id="kback"></button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="ok" aria-label="تأكيد" id="kok"></button></div></div>
+  <div id="lrec" hidden><div class="reccode" id="reccode"></div><p style="font-size:16px;margin:0 0 14px">اكتب هذا الرقم على ورقة واحفظها عند رئيس الجمعية. به تسترجع الدخول إن نسيت الرمز.</p><button type="button" class="btn big" id="recok" style="background:#fff;color:#0b2236"></button></div>
+  <button type="button" class="lnk" id="lforgot">نسيت الرمز؟</button><button type="button" class="lnk" id="lcancel" hidden>إلغاء</button>
+</div></div>
 <div class="toast" id="toast" hidden role="status"><span id="tico"></span><span id="tmsg"></span><button id="tundo" type="button" hidden>تراجع</button></div>
 <script>/*! jsPDF 2.5.1 | MIT License | github.com/parallax/jsPDF */
 /** @license
@@ -688,6 +715,10 @@ truck:'<path d="M2 6h11v10H2zM13 10h4l3 3v3h-7"/><circle cx="6" cy="17.5" r="1.8
 dots:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
 scale:'<path d="M12 3v18M7 21h10M4 7h16"/><path d="M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z"/>',
 undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+erase:'<path d="M21 5H9l-6 7 6 7h12z"/><path d="M12 9l6 6M18 9l-6 6"/>',
+lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.5"/>',
+key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
+app:'<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/><path d="M12 7v6M9.5 10.5 12 13l2.5-2.5"/>',
 print:'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
 file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
 };
@@ -816,13 +847,13 @@ let roundId=null,rcptWhich='all',rcptOne=null,payShow='open',armed=null,fq='',cq
 function route(){closeDlg();const h=decodeURIComponent(location.hash.slice(1));if(h.startsWith('fam-')){view='fam';viewArg=h.slice(4)}else{view=SECT[h]&&h!=='fam'?h:'home';viewArg=null}armed=null;render();scrollTo(0,0)}
 addEventListener('hashchange',route);
 function setSection(v){const key=v==='fam'?'fams':v;const col=getComputedStyle(document.documentElement).getPropertyValue('--c-'+key)||'#0a63b8';document.documentElement.style.setProperty('--sec',col.trim());document.querySelector('meta[name=theme-color]').content=col.trim()}
-function header(title,icon){$('#title').innerHTML=ico(icon)+'<span>'+esc(title)+'</span>';const b=$('#back');b.hidden=view==='home';b.innerHTML=ico('back');b.href=view==='fam'?'#fams':'#home'}
+function header(title,icon){$('#title').innerHTML=(view==='home'?'<img src="icon-192.png" alt="" class="hlogo">':ico(icon))+'<span>'+esc(title)+'</span>';const b=$('#back');b.hidden=view==='home';b.innerHTML=ico('back');b.href=view==='fam'?'#fams':'#home'}
 function nav(){const items=[['home','home','الرئيسية'],['fams','users','الأسر'],['read','drop','القراءة'],['receipts','receipt','الوصولات'],['pay','coins','الأداء']];
   $('#bnav').innerHTML=items.map(([v,i,l])=>`<a href="#${v}" style="--c:var(--c-${v})" ${view===v||(view==='fam'&&v==='fams')?'aria-current="page"':''}>${ico(i)}<span>${l}</span></a>`).join('')}
 function netBadge(){$('#net').textContent=navigator.onLine?'':'بدون إنترنت'}
 addEventListener('online',netBadge);addEventListener('offline',netBadge);
 function mpick(){const canNext=month<CUR;return`<div class="mpick"><button type="button" data-mstep="-1" aria-label="الشهر السابق">${ico('back')}</button><b>${ico('cal')}${ml(month)}</b><button type="button" data-mstep="1" aria-label="الشهر التالي" ${canNext?'':'disabled'}>${ico('fwd')}</button></div>`}
-function render(){$('#app').onclick=null;setSection(view);nav();netBadge();const[t,i]=SECT[view];
+function render(){$('#lockbtn').hidden=!LOCK;$('#app').onclick=null;setSection(view);nav();netBadge();const[t,i]=SECT[view];
   const V={home:vHome,fams:vFams,fam:vFam,read:vRead,receipts:vReceipts,pay:vPay,cash:vCash,dash:vDash,settings:vSettings}[view];
   let title=t;if(view==='fam'){const f=famById(viewArg);title=f?f.name:'الأسرة'}if(view==='home')title=S().name;
   header(title,i);$('#app').innerHTML=V();after[view]&&after[view]()}
@@ -835,6 +866,7 @@ function vHome(){
   return`<div class="stat3"><div class="sbox" style="--c:var(--c-read)">${ico('drop')}<b>${num(st.t)}</b><small>طن · ${ms(CUR)}</small></div><div class="sbox" style="--c:var(--green)">${ico('coins')}<b>${num(st.got)}</b><small>درهم محصّل</small></div><div class="sbox" style="--c:var(--red)">${ico('bell')}<b style="color:${owe?'var(--red)':'inherit'}">${num(owe)}</b><small>درهم ديون</small></div></div>
   <div class="card row" style="justify-content:space-around;padding:10px;margin-bottom:12px"><span class="muted">${ico('cal')} اليوم</span><span class="in">${ico('arin')} +${num(T_.tin)}</span><span class="out">${ico('arout')} −${num(T_.tout)}</span><span>${ico('safe')} <b>${num(bal)}</b></span></div>
   <div class="tiles">${T.map(([v,i,l,c,cl,q])=>`<a class="tile" href="#${v}" ${q?`data-quick="${q}"`:''} style="--c:${q?'var(--red)':'var(--c-'+v+')'}">${c!==''?`<span class="cnt ${cl||''}">${esc(c)}</span>`:''}${ico(i)}<b>${l}</b></a>`).join('')}</div>
+  ${installCard()}
   ${D.fam.length?'':`<div class="card" style="margin-top:14px"><h2>${ico('info')}البداية</h2><p style="margin:0">1. ${ico('users')} الأسر ← ${ico('plus')} أضف كل أسرة.<br>2. ${ico('history')} في صفحة الأسرة أدخل كل الأشهر القديمة من الورق.<br>3. ${ico('drop')} كل شهر: القراءة. ثم ${ico('receipt')} الوصولات.</p></div>`}`}
 
 function famCard(f){const s=famState(f),o=owed(f);return`<a class="fcard" href="#fam-${esc(f.id)}"><span class="num">${esc(f.num||'؟')}</span><span class="nm">${esc(f.name)}</span><span class="dot s-${s}"></span><span class="owe" style="color:${o?'var(--red)':'var(--green)'}">${o?num(o):ico('check')}</span>${(()=>{const cr=credit(f);return cr>0.005?`<span class="pill" style="background:#0f766e">${ico('wallet')}${num(cr)}</span>`:''})()}</a>`}
@@ -1100,6 +1132,7 @@ after.receipts=async()=>{document.querySelectorAll('[data-rw]').forEach(b=>b.add
   const L=rcptList();if(!L.length)return;await loadFonts();const box=$('#rprev');if(!box)return;const c=pageCanvas(L.slice(0,6));c.className='prev';box.innerHTML='';box.append(c)};
 
 /* ---------- printable list of families and debts ---------- */
+const LOGO=new Image();LOGO.src='icon-512.png';
 let dOpt={which:'owe',sort:'num',phone:false};
 function debtRows(o){let L=sortFams(D.fam).map(f=>{const u=unpaid(f);return{f,u,owe:owed(f),pen:r2(u.reduce((a,b)=>a+b.pen,0)),cr:Math.max(0,credit(f)),late:u.some(b=>b.late)}});
   if(o.which==='owe')L=L.filter(x=>x.owe>0.005);if(o.which==='late')L=L.filter(x=>x.late);
@@ -1116,7 +1149,7 @@ function debtPages(L,o){
   const line=(x1,y1,x2,y2,w,col)=>{g.strokeStyle=col||'#000';g.lineWidth=w||2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
   const which={all:'كل الأسر',owe:'الأسر المدينة فقط',late:'المتأخرون فقط'}[o.which];
   const newPage=()=>{c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.direction='rtl';g.textBaseline='middle';pages.push(c);pn++;
-    if(pn===1){T(S().name,W/2,mm(14),fit(S().name,W-mm(40),7,800),800,'center');T('لائحة الأسر والمبالغ غير المؤداة',W/2,mm(23),4.6,700,'center');
+    if(pn===1){if(LOGO.complete&&LOGO.naturalWidth)g.drawImage(LOGO,R-mm(22),mm(6),mm(22),mm(22));T(S().name,W/2,mm(14),fit(S().name,W-mm(40),7,800),800,'center');T('لائحة الأسر والمبالغ غير المؤداة',W/2,mm(23),4.6,700,'center');
       T(`${which} · ${L.length} أسرة · بتاريخ ${dmy(TODAY)}`,W/2,mm(30),3,400,'center','#333');y=mm(36)}else y=mm(12);
     g.fillStyle='#e8edf2';g.fillRect(Lx,y,R-Lx,mm(8));head.forEach((h,i)=>T(h,(xs[i]+xs[i+1])/2,y+mm(4.2),2.9,800,'center'));line(Lx,y,R,y,3);line(Lx,y+mm(8),R,y+mm(8),3);y+=mm(8)};
   const endPage=top=>{xs.forEach(x=>line(x,top,x,y,1.5,'#555'));line(Lx,top,Lx,y,1.5,'#555')};
@@ -1286,22 +1319,87 @@ function vDash(){const st=monthStats(month),pv=monthStats(prevM(month));const M=
 
 /* ---------- settings ---------- */
 function vSettings(){const s=S(),b=D.meta.backup;
-  return`<div class="card"><h2>${ico('download')}النسخة الاحتياطية</h2><p style="margin:0 0 6px">المعلومات محفوظة <b>في هذا الهاتف فقط</b>. كل شهر: أرسل نسخة على واتساب.</p><p class="muted" style="margin:0 0 10px">${b?ico('check')+' آخر نسخة: '+dmy(b)+' (قبل '+ago(b)+' يوم)':ico('info')+' لم تُحمَّل أي نسخة بعد'}</p>
+  return`<div class="card"><h2>${ico('lock')}رمز المدير</h2><p style="margin:0 0 8px">${LOCK?ico('check')+' مفعّل · '+LOCK.len+' أرقام':'غير مفعّل'}. يُقفل التطبيق بعد عدم الاستعمال:</p>
+   <div class="chips" style="margin-bottom:12px">${[1,5,10,30,60].map(m=>`<button class="chip" type="button" data-lmin="${m}" aria-pressed="${mins()===m}">${ico('clock')}${m} د</button>`).join('')}</div>
+   <div class="acts"><button class="act" type="button" id="lchange" style="--c:var(--sec)">${ico('key')}تغيير الرمز</button><button class="act" type="button" id="lrecnew" style="--c:var(--amber)">${ico('key')}رقم استرجاع جديد</button><button class="act" type="button" id="lnow" style="--c:var(--ink)">${ico('lock')}قفل الآن</button></div></div>
+  <div class="card"><h2>${ico('app')}التطبيق</h2>${isApp()?`<p style="margin:0">${ico('check')} التطبيق مثبّت على هذا الهاتف.</p>`:`<p style="margin:0 0 10px">ثبّته ليصبح أيقونة مع التطبيقات ويفتح مباشرة بدون إنترنت.</p><button class="btn big" type="button" data-install>${ico('download')}تثبيت التطبيق</button>`}</div>
+  <div class="card"><h2>${ico('download')}النسخة الاحتياطية</h2><p style="margin:0 0 6px">المعلومات محفوظة <b>في هذا الهاتف فقط</b>. كل شهر: أرسل نسخة على واتساب.</p><p class="muted" style="margin:0 0 10px">${b?ico('check')+' آخر نسخة: '+dmy(b)+' (قبل '+ago(b)+' يوم)':ico('info')+' لم تُحمَّل أي نسخة بعد'}</p>
    <div class="acts"><button class="act" type="button" id="bkshare" style="--c:#16a34a">${ico('wa')}إرسال</button><button class="act" type="button" id="bkdown">${ico('download')}تحميل</button><label class="act" style="cursor:pointer;--c:var(--amber)">${ico('upload')}استرجاع<input type="file" id="bkup" accept=".json,application/json" hidden></label></div></div>
   <div class="card"><h2>${ico('coins')}الأثمنة</h2><form class="form" id="sform"><div class="f2">${field('p1','ش1 درهم/طن','drop',`type="number" step="any" value="${s.p1}"`)}${field('p2','ش2 درهم/طن','drop',`type="number" step="any" value="${s.p2}"`)}${field('p3','ش3 درهم/طن','drop',`type="number" step="any" value="${s.p3}"`)}${field('b1','نهاية ش1 (طن)','chart',`type="number" step="any" value="${s.b1}"`)}${field('b2','نهاية ش2 (طن)','chart',`type="number" step="any" value="${s.b2}"`)}${field('mfee','مراقبة العداد (درهم)','meter',`type="number" step="any" value="${s.mfee}"`)}${field('late','الغرامة بعد (يوم)','clock',`type="number" step="1" value="${s.late}"`)}${field('fine','الغرامة (درهم)','bell',`type="number" step="any" value="${s.fine}"`)}${field('open','رصيد الصندوق في البداية','safe',`type="number" step="any" value="${s.open}"`)}${field('cashStart','تاريخ بداية حساب الصندوق (اختياري)','cal',`type="date" value="${esc(s.cashStart||'')}"`)}</div><p class="muted" style="margin:0;font-size:14px">${ico('info')} إذا بدأتم الصندوق من جديد: ضع التاريخ والمبلغ الموجود يومها. ما قبل التاريخ لا يُحسب في الصندوق.</p>${field('name','اسم الجمعية','home',`value="${esc(s.name)}"`)}
    <p class="muted" style="margin:0" id="sex"></p><button class="btn big" type="submit">${ico('check')}حفظ</button></form></div>`}
-after.settings=()=>{const fm=$('#sform'),ex=()=>{const s=S(),t=15;$('#sex').textContent=`مثال: ${t} طن = ${num(Math.min(t,s.b1))}×${num(s.p1)} + ${num(Math.max(0,Math.min(t,s.b2)-s.b1))}×${num(s.p2)} + ${num(s.mfee)} = ${dh(bands(t).total+s.mfee)}`};ex();
+after.settings=()=>{document.querySelectorAll('[data-lmin]').forEach(b=>b.addEventListener('click',()=>{LOCK.mins=+b.dataset.lmin;saveLock();touch();render();toast('القفل بعد '+LOCK.mins+' دقيقة')}));
+  $('#lchange').addEventListener('click',()=>showLock('old',null,'change'));$('#lrecnew').addEventListener('click',()=>showLock('old','أدخل الرمز الحالي لإنشاء رقم استرجاع جديد','newrec'));$('#lnow').addEventListener('click',lockNow);
+const fm=$('#sform'),ex=()=>{const s=S(),t=15;$('#sex').textContent=`مثال: ${t} طن = ${num(Math.min(t,s.b1))}×${num(s.p1)} + ${num(Math.max(0,Math.min(t,s.b2)-s.b1))}×${num(s.p2)} + ${num(s.mfee)} = ${dh(bands(t).total+s.mfee)}`};ex();
   fm.addEventListener('submit',e=>{e.preventDefault();const fd=Object.fromEntries(new FormData(fm));const o={};for(const k of ['p1','p2','p3','b1','b2','mfee','late','fine','open']){const n=nv(fd[k]);if(n==null||Number.isNaN(n))return toast('رقم غير صحيح','warn');o[k]=n}if(o.b2<o.b1)return toast('نهاية ش2 يجب أن تكون بعد ش1','warn');commit('تم الحفظ',()=>{D.S={...D.S,...o,cashStart:fd.cashStart||'',name:fd.name.trim()||DEF.name}})});
   const backup=()=>{D.meta.backup=TODAY;persist();return new Blob([JSON.stringify({app:'water-association',...D,date:TODAY})],{type:'application/json'})};
   $('#bkdown').addEventListener('click',()=>{saveFile(`water-backup-${TODAY}.json`,backup());toast('حُمّلت النسخة');render()});
   $('#bkshare').addEventListener('click',async()=>{await shareFile(`water-backup-${TODAY}.json`,backup(),'نسخة احتياطية · '+S().name+' · '+dmy(TODAY));render()});
   $('#bkup').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{const x=JSON.parse(await file.text());let nd;if(x&&x.v===2&&Array.isArray(x.fam))nd=fixDB(x);else if(x&&Array.isArray(x.members))nd=migrate(x);else throw 0;commit('تم الاسترجاع: '+nd.fam.length+' أسرة',()=>{D=nd})}catch(err){toast('هذا الملف ليس نسخة صحيحة','warn')}})};
 
+/* ================= admin code (lock screen) ================= */
+const LKEY='water-lock',AKEY='water-act';
+let LOCK=null;try{LOCK=JSON.parse(localStorage.getItem(LKEY)||'null')}catch(e){}
+let lmode='',lbuf='',lfirst='',lfails=0,luntil=0,lafter=null;
+const rnd8=()=>{const a=new Uint32Array(2);crypto.getRandomValues(a);return(String(a[0]%10000).padStart(4,'0')+String(a[1]%10000).padStart(4,'0'))};
+const salt=()=>{const a=new Uint32Array(4);crypto.getRandomValues(a);return[...a].map(x=>x.toString(36)).join('')};
+async function hpin(pin,sl){const d=new TextEncoder().encode(sl+':'+pin);if(window.crypto&&crypto.subtle){const h=await crypto.subtle.digest('SHA-256',d);return[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}let x=5381,y=52711;for(const c of d){x=((x<<5)+x+c)>>>0;y=((y<<5)+y^c)>>>0}return'f'+x.toString(16)+y.toString(16)}
+const saveLock=()=>localStorage.setItem(LKEY,JSON.stringify(LOCK));
+const touch=()=>{try{sessionStorage.setItem(AKEY,String(Date.now()))}catch(e){}};
+const mins=()=>LOCK&&LOCK.mins?+LOCK.mins:10;
+function needLock(){if(!LOCK)return true;const t=+(sessionStorage.getItem(AKEY)||0);return!t||Date.now()-t>mins()*60000}
+const LM={unlock:['أدخل رمز المدير','lock'],new1:['اختر رمز المدير (4 إلى 6 أرقام)','key'],new2:['أعد كتابة نفس الرمز','key'],old:['أدخل الرمز الحالي','lock'],recover:['أدخل رقم الاسترجاع (8 أرقام)','key']};
+function showLock(mode,msg,after){lmode=mode;lbuf='';lafter=after||lafter;$('#lock').hidden=false;$('#lpin').hidden=false;$('#lrec').hidden=true;
+  $('#licon').innerHTML=mode==='unlock'||lafter==='first'?'<img src="icon-192.png" alt="" style="width:92px;height:92px;border-radius:24px;box-shadow:0 8px 24px rgba(0,0,0,.25)">':ico(LM[mode][1]);$('#lname').textContent=S().name;$('#lmsg').innerHTML=msg||LM[mode][0];
+  $('#lforgot').hidden=mode!=='unlock';$('#lcancel').hidden=!(mode==='old'||(mode==='recover')||(LOCK&&(mode==='new1'||mode==='new2')&&lafter!=='first'));drawDots()}
+function drawDots(){const n=lmode==='recover'?8:(lmode==='unlock'||lmode==='old')?(LOCK&&LOCK.len)||4:lmode==='new2'?lfirst.length:Math.max(4,lbuf.length);
+  $('#pdots').innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<lbuf.length?'on':''}"></i>`).join('');
+  $('#kok').hidden=!(lmode==='new1');$('#kok').disabled=lbuf.length<4}
+function lockErr(msg){const b=$('.lbox');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');lbuf='';$('#lmsg').innerHTML=`<span style="color:#fecaca">${msg}</span>`;drawDots();if(navigator.vibrate)navigator.vibrate(200)}
+function unlocked(){touch();$('#lock').hidden=true;lbuf='';lfails=0;render()}
+async function lockKey(k){if(Date.now()<luntil){$('#lmsg').textContent='انتظر '+Math.ceil((luntil-Date.now())/1000)+' ثانية';return}
+  if(k==='back'){lbuf=lbuf.slice(0,-1);drawDots();return}
+  if(k==='ok'){if(lmode==='new1'&&lbuf.length>=4){lfirst=lbuf;showLock('new2')}return}
+  const max=lmode==='recover'?8:lmode==='new1'?6:lmode==='new2'?lfirst.length:LOCK.len;if(lbuf.length>=max)return;lbuf+=k;drawDots();
+  if(lmode==='new1'&&lbuf.length===6){lfirst=lbuf;setTimeout(()=>showLock('new2'),150);return}
+  if(lbuf.length<max)return;
+  if(lmode==='new2'){if(lbuf!==lfirst){showLock('new1','الرمزان مختلفان. أعد من جديد');return}
+    const sl=salt(),first=!LOCK,code=lbuf;const rec=first||!LOCK.rhash?rnd8():null;
+    const nl={...(LOCK||{mins:10}),salt:sl,hash:await hpin(code,sl),len:code.length};if(rec){nl.rsalt=salt();nl.rhash=await hpin(rec,nl.rsalt)}LOCK=nl;saveLock();
+    if(rec)showRec(rec);else{unlocked();toast('تم تغيير رمز المدير')}return}
+  if(lmode==='unlock'||lmode==='old'){const ok=(await hpin(lbuf,LOCK.salt))===LOCK.hash;
+    if(!ok){lfails++;if(lfails>=5){luntil=Date.now()+30000;lfails=0;lockErr('5 محاولات خاطئة. انتظر 30 ثانية')}else lockErr('رمز خاطئ');return}
+    lfails=0;if(lmode==='unlock'){unlocked();return}const a=lafter;lafter=null;if(a==='change'){lfirst='';showLock('new1','اختر الرمز الجديد')}else if(a==='newrec'){const rec=rnd8();LOCK.rsalt=salt();LOCK.rhash=await hpin(rec,LOCK.rsalt);saveLock();showRec(rec)}else if(a==='remove'){unlocked()}return}
+  if(lmode==='recover'){const ok=LOCK.rhash&&(await hpin(lbuf,LOCK.rsalt))===LOCK.rhash;if(!ok){lfails++;if(lfails>=5){luntil=Date.now()+60000;lfails=0}lockErr('رقم الاسترجاع خاطئ');return}
+    lfails=0;delete LOCK.rhash;showLock('new1','صحيح. اختر رمزاً جديداً')}}
+function showRec(rec){$('#lpin').hidden=true;$('#lrec').hidden=false;$('#lforgot').hidden=true;$('#lcancel').hidden=true;$('#licon').innerHTML=ico('key');$('#lmsg').innerHTML='رقم الاسترجاع';$('#reccode').textContent=rec.slice(0,4)+' '+rec.slice(4);$('#recok').innerHTML=ico('check')+' كتبته على ورقة'}
+$('#keypad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)lockKey(b.dataset.k)});
+$('#kback').innerHTML=ico('erase');$('#kok').innerHTML=ico('check');
+$('#recok').addEventListener('click',()=>{unlocked();toast('رمز المدير مفعّل')});
+$('#lforgot').addEventListener('click',()=>{if(!LOCK.rhash){$('#lmsg').textContent='لا يوجد رقم استرجاع';return}showLock('recover')});
+$('#lcancel').addEventListener('click',()=>{if(needLock())showLock('unlock');else{$('#lock').hidden=true;lafter=null}});
+document.addEventListener('keydown',e=>{if($('#lock').hidden)return;if(/^[0-9]$/.test(e.key)){e.preventDefault();lockKey(e.key)}else if(e.key==='Backspace'){e.preventDefault();lockKey('back')}else if(e.key==='Enter'){e.preventDefault();lockKey('ok')}},true);
+let lastTouch=0;['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{if(!$('#lock').hidden||!LOCK)return;const n=Date.now();if(n-lastTouch>15000){lastTouch=n;touch()}},true));
+function checkLock(){if(!$('#lock').hidden)return;if(!LOCK){showLock('new1','مرحباً! اختر رمز المدير (4 إلى 6 أرقام)','first');return}if(needLock()){closeDlg();showLock('unlock')}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkLock()});setInterval(checkLock,30000);
+const lockNow=()=>{try{sessionStorage.removeItem(AKEY)}catch(e){}closeDlg();showLock('unlock')};
+$('#lockbtn').innerHTML=ico('lock');$('#lockbtn').addEventListener('click',lockNow);
+
+/* ================= install as an app ================= */
+let instEvt=null;const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(view==='home'||view==='settings')render()});
+addEventListener('appinstalled',()=>{instEvt=null;toast('تم تثبيت التطبيق');render()});
+async function installApp(){if(instEvt){instEvt.prompt();const r=await instEvt.userChoice.catch(()=>null);instEvt=null;if(r&&r.outcome==='accepted')toast('جارٍ التثبيت…');render();return}
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  openDlg('تثبيت التطبيق',`<div class="form" style="font-size:18px;line-height:1.9">${ios?`<p style="margin:0">1. افتح هذه الصفحة في <b>Safari</b>.<br>2. اضغط زر المشاركة ${ico('share')}.<br>3. اختر <b>«إضافة إلى الشاشة الرئيسية»</b>.</p>`:`<p style="margin:0">1. افتح هذه الصفحة في <b>Chrome</b>.<br>2. اضغط <b>⋮</b> (أعلى اليمين أو اليسار).<br>3. اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.</p>`}
+   <p class="muted" style="margin:0;font-size:15px">${ico('info')} بعدها تظهر أيقونة ${ico('drop')} «جمعية الماء» مع التطبيقات، ويفتح بدون إنترنت.</p><button class="btn big" type="button" id="iok">${ico('check')}فهمت</button></div>`);$('#iok').addEventListener('click',closeDlg)}
+const installCard=()=>isApp()?'':`<div class="card row" style="margin-top:14px;flex-wrap:nowrap;background:#e8f2fc;border-color:#b6d4f2">${ico('app')}<div class="grow"><b>ثبّت التطبيق على الهاتف</b><div class="muted" style="font-size:14px">أيقونة مع التطبيقات · يعمل بدون إنترنت</div></div><button class="btn" type="button" data-install>${ico('download')}تثبيت</button></div>`;
+document.addEventListener('click',e=>{if(e.target.closest('[data-install]'))installApp()});
+
 /* ================= start ================= */
 addEventListener('storage',e=>{if(e.key===KEY){load();render()}});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
-load();route();
+load();route();checkLock();
 }
 </script>
 </body></html>
