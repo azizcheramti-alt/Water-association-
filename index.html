@@ -719,6 +719,7 @@ erase:'<path d="M21 5H9l-6 7 6 7h12z"/><path d="M12 9l6 6M18 9l-6 6"/>',
 lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.5"/>',
 key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
 app:'<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/><path d="M12 7v6M9.5 10.5 12 13l2.5-2.5"/>',
+bag:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
 print:'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
 file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
 };
@@ -726,12 +727,12 @@ const ico=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true"
 
 /* ================= data ================= */
 const KEY='water-association-v2',OLD='water-association-v1';
-const DEF={p1:4,p2:6,p3:8,b1:10,b2:20,mfee:5,late:40,fine:10,open:0,cashStart:'',name:'جمعية الماء'};
+const DEF={p1:4,p2:6,p3:8,b1:10,b2:20,mfee:10,late:40,fine:10,open:0,cashStart:'',name:'جمعية الماء'};
 const blank=()=>({v:2,S:{...DEF},fam:[],cash:[],meta:{}});
 let D=blank();
 const newMeter=(o={})=>({id:uid('k'),no:'',start:'',startIdx:null,end:null,endIdx:null,...o});
 function fixRec(r){r=r&&typeof r==='object'?r:{};if(r.paid&&!Array.isArray(r.pays))r.pays=[{id:uid('p'),d:r.paid.d,amt:+r.paid.amt||0,src:'cash'}];delete r.paid;if(!Array.isArray(r.pays))r.pays=[];return r}
-function fixFam(f){const recs={};Object.entries(f.recs&&typeof f.recs==='object'?f.recs:{}).forEach(([k,r])=>recs[k]=fixRec(r));return{auto:f.auto!==false,id:f.id||uid('f'),name:String(f.name||''),num:String(f.num??''),phone:String(f.phone||''),note:String(f.note||''),meters:Array.isArray(f.meters)&&f.meters.length?f.meters.map(k=>({...newMeter(),...k})):[newMeter()],recs}}
+function fixFam(f){const away=Array.isArray(f.away)?f.away.filter(p=>p&&p.from):[];const recs={};Object.entries(f.recs&&typeof f.recs==='object'?f.recs:{}).forEach(([k,r])=>recs[k]=fixRec(r));return{away,auto:f.auto!==false,id:f.id||uid('f'),name:String(f.name||''),num:String(f.num??''),phone:String(f.phone||''),note:String(f.note||''),meters:Array.isArray(f.meters)&&f.meters.length?f.meters.map(k=>({...newMeter(),...k})):[newMeter()],recs}}
 function fixDB(x){const d=blank();d.S={...DEF,...(x.S||{})};d.fam=(x.fam||[]).map(fixFam);d.cash=Array.isArray(x.cash)?x.cash:[];d.meta=x.meta||{};return d}
 function migrate(o){ // from the first version (members with readings / meters / paid)
   const d=blank();d.S={...DEF,...(o.S||{})};d.cash=Array.isArray(o.cash)?o.cash:[];d.meta=o.meta||{};
@@ -742,7 +743,9 @@ function migrate(o){ // from the first version (members with readings / meters /
       if(val(fx[mo]))r.amt=+fx[mo];recs[mo]=r});
     return fixFam({id:m.id,name:m.name,num:m.house||'',meters:[k],recs})});
   return d}
-function load(){
+function feeMigrate(){if(D.meta.mfee10)return;D.meta.mfee10=1;if(+D.S.mfee===5){D.fam.forEach(f=>months(f).forEach(mo=>{const r=f.recs[mo];if(val(r.amt)||val(r.mfee))return;const b=status(f,mo);if(b&&!b.empty&&b.paid)r.mfee=5}));D.S.mfee=10;setTimeout(()=>toast('مراقبة العداد أصبحت 10 دراهم'),900)}persist()}
+function load(){load0();feeMigrate()}
+function load0(){
   try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.v===2){D=fixDB(x);return}}catch(e){}
   try{const o=JSON.parse(localStorage.getItem(OLD)||'null');if(o&&Array.isArray(o.members)){D=migrate(o);persist();toast('تم نقل البيانات القديمة')}}catch(e){}
 }
@@ -774,18 +777,21 @@ function calc(f,mo){
 const PAYS=r=>Array.isArray(r.pays)?r.pays:(r.pays=[]);
 const r2=n=>Math.round((+n||0)*100)/100;
 const issued=(f,mo)=>(f.recs[mo]&&f.recs[mo].date)||mo+'-28';
-function baseOf(f,mo){const r=f.recs[mo],c=calc(f,mo);if(val(r.amt))return +r.amt;if(c.tons==null||c.tons<0)return null;return bands(c.tons).total+(+S().mfee||0)}
+const isAway=(f,mo)=>(f.away||[]).some(p=>mo>=p.from&&(!p.to||mo<=p.to));
+const awayNow=f=>(f.away||[]).find(p=>!p.to);
+function baseOf(f,mo){const r=f.recs[mo],c=calc(f,mo);if(val(r.amt))return +r.amt;if(c.tons==null||c.tons<0)return null;return bands(c.tons).total+(val(r.mfee)?+r.mfee:(+S().mfee||0))}
 function status(f,mo){
   const r=f.recs[mo];if(!r)return null;const c=calc(f,mo),base=baseOf(f,mo);
   if(base==null)return{mo,empty:true,c,k:'none'};
   const iss=issued(f,mo),dead=addD(iss,+S().late||0),P=(r.pays||[]).slice().sort((a,b)=>String(a.d).localeCompare(String(b.d)));
   let got=0,full=null;P.forEach(p=>{got+=+p.amt||0;if(full==null&&got>=base-0.005)full=p.d});
-  const isLate=full?String(full)>dead:TODAY>dead,pen=isLate&&!r.nofine?(+S().fine||0):0,total=r2(base+pen),due=Math.max(0,r2(total-got)),paid=due<=0.005;
+  // no penalty for families away from the douar, or whose meter did not move (0 tons)
+  const exempt=isAway(f,mo)?'away':(c.tons!=null&&c.tons<=0.0001&&!val(r.amt))?'zero':'',overdue=full?String(full)>dead:TODAY>dead,isLate=overdue&&!exempt,pen=isLate&&!r.nofine?(+S().fine||0):0,total=r2(base+pen),due=Math.max(0,r2(total-got)),paid=due<=0.005;
   const days=Math.max(0,ago(iss)),fromAdv=r2(P.filter(p=>p.src==='adv').reduce((a,p)=>a+(+p.amt||0),0));
   // due = what is still owed; total = bill + fine; amt = what was paid towards it
-  return{mo,c,base,pen,total,got:r2(got),due,paid,part:!paid&&got>0.005,d:P.length?P[P.length-1].d:null,fromAdv,amt:r2(Math.min(got,total)),iss,dead,days,late:!paid&&isLate,left:(+S().late||0)-days,nofine:!!r.nofine,k:paid?'paid':isLate?'late':'due'};
+  return{mo,c,base,pen,total,got:r2(got),due,paid,part:!paid&&got>0.005,d:P.length?P[P.length-1].d:null,fromAdv,amt:r2(Math.min(got,total)),iss,dead,days,late:!paid&&isLate,left:(+S().late||0)-days,nofine:!!r.nofine,exempt,overdue:!paid&&overdue,k:paid?'paid':isLate?'late':'due'};
 }
-function dueOn(f,mo,d){const b=status(f,mo);if(!b||b.empty||b.paid)return 0;if(b.got>=b.base-0.005)return b.due;const pen=!b.nofine&&d>b.dead?(+S().fine||0):0;return Math.max(0,r2(b.base+pen-b.got))}
+function dueOn(f,mo,d){const b=status(f,mo);if(!b||b.empty||b.paid)return 0;if(b.got>=b.base-0.005)return b.due;const pen=!b.nofine&&!b.exempt&&d>b.dead?(+S().fine||0):0;return Math.max(0,r2(b.base+pen-b.got))}
 const bills=f=>months(f).map(mo=>status(f,mo)).filter(b=>b&&!b.empty);
 const unpaid=f=>bills(f).filter(b=>!b.paid);
 const owed=f=>r2(unpaid(f).reduce((a,b)=>a+b.due,0));
@@ -869,7 +875,7 @@ function vHome(){
   ${installCard()}
   ${D.fam.length?'':`<div class="card" style="margin-top:14px"><h2>${ico('info')}البداية</h2><p style="margin:0">1. ${ico('users')} الأسر ← ${ico('plus')} أضف كل أسرة.<br>2. ${ico('history')} في صفحة الأسرة أدخل كل الأشهر القديمة من الورق.<br>3. ${ico('drop')} كل شهر: القراءة. ثم ${ico('receipt')} الوصولات.</p></div>`}`}
 
-function famCard(f){const s=famState(f),o=owed(f);return`<a class="fcard" href="#fam-${esc(f.id)}"><span class="num">${esc(f.num||'؟')}</span><span class="nm">${esc(f.name)}</span><span class="dot s-${s}"></span><span class="owe" style="color:${o?'var(--red)':'var(--green)'}">${o?num(o):ico('check')}</span>${(()=>{const cr=credit(f);return cr>0.005?`<span class="pill" style="background:#0f766e">${ico('wallet')}${num(cr)}</span>`:''})()}</a>`}
+function famCard(f){const s=famState(f),o=owed(f);return`<a class="fcard" href="#fam-${esc(f.id)}"><span class="num">${esc(f.num||'؟')}</span><span class="nm">${esc(f.name)}${awayNow(f)?' <span style="color:#6366f1">'+ico('bag')+'</span>':''}</span><span class="dot s-${s}"></span><span class="owe" style="color:${o?'var(--red)':'var(--green)'}">${o?num(o):ico('check')}</span>${(()=>{const cr=credit(f);return cr>0.005?`<span class="pill" style="background:#0f766e">${ico('wallet')}${num(cr)}</span>`:''})()}</a>`}
 function vFams(){return`<div class="row"><div class="search grow">${ico('search')}<input id="fq" type="search" placeholder="الاسم أو الرقم" value="${esc(fq)}" autocomplete="off"></div><button class="btn" type="button" id="addfam" style="min-height:56px">${ico('userplus')}أسرة جديدة</button><button class="btn" type="button" data-debtlist style="min-height:56px;background:#334155" aria-label="طباعة لائحة الأسر">${ico('print')}طباعة</button></div>
   <div class="legend"><span><i class="dot s-paid"></i>أدّى</span><span><i class="dot s-due"></i>ينتظر</span><span><i class="dot s-late"></i>متأخر</span><span><i class="dot s-none"></i>لا شيء بعد</span></div>
   <div class="flist" id="flist"></div>`}
@@ -891,12 +897,13 @@ function vFam(){
   const f=famById(viewArg);if(!f)return`<div class="empty">${ico('user')}لم توجد هذه الأسرة. <a href="#fams">رجوع</a></div>`;
   return`<div class="card" id="fhead">${famHead(f)}</div>`+famBody(f)}
 function famHead(f){const o=owed(f),u=unpaid(f),k=activeMeter(f),cr=credit(f);
-  return`<div class="row" style="flex-wrap:nowrap"><span class="num" style="width:64px;height:64px;font-size:24px">${esc(f.num||'؟')}</span><div class="grow"><h2 style="margin:0">${esc(f.name)}</h2><div class="muted">${f.phone?ico('phone')+' '+esc(f.phone)+' · ':''}${ico('meter')} ${esc(k.no||'العداد '+(f.meters.indexOf(k)+1))}</div></div></div>
+  return`<div class="row" style="flex-wrap:nowrap"><span class="num" style="width:64px;height:64px;font-size:24px">${esc(f.num||'؟')}</span><div class="grow"><h2 style="margin:0">${esc(f.name)}</h2><div class="muted">${f.phone?ico('phone')+' '+esc(f.phone)+' · ':''}${ico('meter')} ${esc(k.no||'العداد '+(f.meters.indexOf(k)+1))}</div>${awayNow(f)?`<span class="pill" style="background:#6366f1;margin-top:4px">${ico('bag')} غائب منذ ${ml(awayNow(f).from)}</span>`:''}</div></div>
    <div class="row" style="margin-top:10px;justify-content:space-between"><div><div class="muted">${ico('bell')} الدين</div><div class="big-amt" style="color:${o?'var(--red)':'var(--green)'}">${o?dh(o):'0'}</div></div><div>${u.length?`<span class="pill s-${u.some(b=>b.late)?'late':'due'}">${u.length} ${u.length>2&&u.length<11?'أشهر':'شهر'}</span>`:(bills(f).length?'<span class="pill s-paid">'+ico('check')+'</span>':'')}${cr>0.005?`<div style="margin-top:6px"><span class="pill" style="background:#0f766e">${ico('wallet')} تسبيق ${num(cr)}</span></div>`:''}</div></div>`}
 function famBody(f){return`<div class="acts" style="margin-bottom:14px">
    <button class="act" type="button" data-act="read" style="--c:var(--c-read)">${ico('drop')}قراءة</button>
    <button class="act" type="button" data-act="pay" style="--c:var(--green)">${ico('coins')}استلام مال</button>
    <button class="act" type="button" data-act="adv" style="--c:#0f766e">${ico('wallet')}تسبيق</button>
+   <button class="act" type="button" data-act="away" style="--c:#6366f1">${ico(awayNow(f)?'home':'bag')}${awayNow(f)?'رجع للدوار':'غائب'}</button>
    <button class="act" type="button" data-act="rcpt" style="--c:var(--c-receipts)">${ico('receipt')}وصل</button>
    <button class="act" type="button" data-act="remind" style="--c:#16a34a">${ico('wa')}تذكير</button>
    <button class="act" type="button" data-act="meter" style="--c:var(--amber)">${ico('wrench')}العداد</button>
@@ -927,7 +934,8 @@ function gridRow(f,mo){const r=f.recs[mo],c=calc(f,mo),b=status(f,mo),multi=f.me
    <td>${ptogBtn(mo,b)}</td>
    <td data-c="st">${stCell(b)}</td>
    <td><button type="button" class="del ${armed===mo?'sure':''}" data-rdel="${mo}" aria-label="حذف الشهر">${ico('trash')}</button></td></tr>`}
-const stCell=b=>b.empty?'<span class="pill s-none">ناقص</span>':b.paid?`<span class="pill s-paid">${ico(b.fromAdv>0.005?'wallet':'check')}${num(b.amt)}</span>`:`<span class="pill s-${b.k}">${num(b.due)}${b.pen?' '+ico('bell'):''}</span>${b.part?`<div class="muted" style="font-size:12px">أدّى ${num(b.got)}</div>`:''}`;
+const exTxt=b=>b&&b.exempt&&b.overdue?(b.exempt==='away'?'غائب: بدون غرامة':'بدون استهلاك: بدون غرامة'):'';
+const stCell=b=>b.empty?'<span class="pill s-none">ناقص</span>':b.paid?`<span class="pill s-paid">${ico(b.fromAdv>0.005?'wallet':'check')}${num(b.amt)}</span>`:`<span class="pill s-${b.k}">${num(b.due)}${b.pen?' '+ico('bell'):''}</span>${b.part?`<div class="muted" style="font-size:12px">أدّى ${num(b.got)}</div>`:''}${exTxt(b)?`<div class="muted" style="font-size:12px">${ico('bag')} ${exTxt(b)}</div>`:''}`;
 const ptogBtn=(mo,b)=>`<button type="button" class="ptog ${b.paid?'on':b.part?'part':''}" data-ptog="${mo}" aria-pressed="${!!b.paid}" aria-label="أدّى">${b.part?num(b.got):ico('check')}</button>`;
 function drawGrid(f,focus){const g=$('#grid');if(!g)return;const L=months(f);
   g.innerHTML=gridHead(f)+'<tbody>'+(L.length?L.map(mo=>gridRow(f,mo)).join(''):`<tr><td colspan="9"><div class="empty">${ico('history')}لا توجد أشهر بعد. اضغط ${ico('plus')} شهر</div></td></tr>`)+'</tbody>';
@@ -1015,6 +1023,15 @@ function doneDlg(f,a,d,res){const t=payText(f,a,d,res);
 function pickFam(title,cb){openDlg(title,`<div class="search">${ico('search')}<input id="pq" type="search" placeholder="الاسم أو الرقم" autocomplete="off"></div><div class="pickl" id="pl"></div>`);
   const draw=()=>{const q=norm($('#pq').value);$('#pl').innerHTML=sortFams(D.fam).filter(f=>!q||norm(f.name).includes(q)||norm(f.num)===q).map(f=>{const o=owed(f);return`<button type="button" class="fcard" data-pick="${esc(f.id)}" style="text-align:start"><span class="num">${esc(f.num||'؟')}</span><span class="nm">${esc(f.name)}</span><span class="owe" style="color:${o?'var(--red)':'var(--green)'}">${o?num(o):ico('check')}</span></button>`}).join('')||'<div class="empty">لا توجد أسرة</div>'};
   draw();$('#pq').addEventListener('input',draw);$('#dbody').onclick=e=>{const b=e.target.closest('[data-pick]');if(b)cb(famById(b.dataset.pick))}}
+function awayDlg(f){const cur=awayNow(f),P_=(f.away||[]).slice().sort((a,b)=>b.from.localeCompare(a.from));
+  openDlg((cur?'رجوع · ':'غائب عن الدوار · ')+f.name,`<form class="form">
+   <p style="margin:0">${ico('info')} الغائب (في المدينة أو في عطلة) يؤدي <b>مراقبة العداد</b> فقط، <b>بدون غرامة التأخير</b>.</p>
+   ${field('mo',cur?'رجع في شهر':'غائب ابتداءً من شهر','cal',`type="month" value="${CUR}" max="${CUR}" required`)}
+   <button class="btn big" type="submit" style="background:#6366f1">${ico(cur?'home':'bag')}${cur?'رجع للدوار':'سجّل الغياب'}</button>
+   ${P_.length?`<h3 style="margin:8px 0 0;font-size:17px">${ico('history')} فترات الغياب</h3>${P_.map(p=>`<div class="lrow"><span style="color:#6366f1">${ico('bag')}</span><div class="t"><b>${ml(p.from)} ← ${p.to?ml(p.to):'الآن'}</b></div><button class="del" type="button" data-awdel="${p.from}" aria-label="حذف">${ico('trash')}</button></div>`).join('')}`:''}</form>`,fd=>{
+    const mo=fd.mo||CUR;if(cur){if(mo<=cur.from){commit('حُذف الغياب',()=>{f.away=f.away.filter(p=>p!==cur)});return}commit('رجع للدوار · الغرامة تعود من '+ml(mo),()=>{cur.to=prevM(mo)})}
+    else{if(isAway(f,mo)){toast('هذا الشهر داخل فترة غياب','warn');return false}commit(f.name+': غائب منذ '+ml(mo)+' · بدون غرامة',()=>{f.away=(f.away||[]).concat({from:mo,to:null})})}});
+  $('#dbody').onclick=e=>{const b=e.target.closest('[data-awdel]');if(b){closeDlg();commit('حُذفت فترة الغياب',()=>{f.away=f.away.filter(p=>p.from!==b.dataset.awdel)})}}}
 function reminderText(f){const u=unpaid(f);if(!u.length)return'';const lines=u.map(b=>`- ${ml(b.mo)}: ${dh(b.due)}${b.pen?` (منها غرامة ${dh(b.pen)})`:''}${b.part?` (بعد أداء ${num(b.got)})`:''}`).join('\n'),cr=credit(f);
   return`السلام عليكم ${f.name} (العداد ${f.num}),\nنذكّركم بواجبات استهلاك الماء غير المؤداة:\n${lines}\nالمجموع: ${dh(u.reduce((a,b)=>a+b.due,0))}.\n${cr>0.005?'رصيد تسبيقكم: '+dh(cr)+'\n':''}كل فاتورة لم تُؤدَّ بعد ${S().late} يوماً تُضاف إليها غرامة ${dh(S().fine)}.\nشكراً.\n${S().name}`}
 function remindDlg(f){const t=reminderText(f);if(!t){toast('لا دين على هذه الأسرة');return}
@@ -1039,6 +1056,7 @@ document.addEventListener('click',e=>{
       if(a==='pay')receiveDlg(f);if(a==='adv')cashForm('adv',null,{fam:f.id});if(a==='ref')cashForm('ref',null,{fam:f.id});
       if(a==='useadv'){let u=0;commit('',()=>{u=applyAdv(f)});toast('خُصم من التسبيق: '+dh(u))}
       if(a==='autotog'){f.auto=x.checked;persist();toast(f.auto?'الخصم التلقائي: نعم':'الخصم التلقائي: لا');if(f.auto){const u=applyAdv(f);persist();if(u){render();toast('خُصم من التسبيق: '+dh(u))}}}
+      if(a==='away')awayDlg(f);
       if(a==='moneyall'){moneyAll=true;updFamHead()}
       if(a==='remind')remindDlg(f);if(a==='meter')meterChange(f);if(a==='edit')famForm(f);
       if(a==='rcpt'){rcptWhich='one';rcptOne=f.id;const last=months(f).filter(m=>!status(f,m).empty).pop();if(last)month=last;location.hash='receipts'}
@@ -1062,7 +1080,7 @@ function rCard(){const f=famById(roundId),box=$('#rcard');if(!f||!box)return;
    <button class="btn green big" type="button" id="rsave">${ico('check')}حفظ والتالي</button>
    <div class="row" style="margin-top:10px"><button class="btn ghost grow" type="button" id="rskip">${ico('skip')}التالي بدون حفظ</button><button class="btn amber grow" type="button" id="rmeter">${ico('wrench')}العداد معطّل</button></div>`;
   const inp=$('#rin'),calcEl=$('#rcalc');
-  const upd=()=>{const v=nv(inp.value);if(v==null||Number.isNaN(v)){calcEl.innerHTML='<span class="muted">اكتب الرقم الظاهر في العداد</span>';return}if(c.prev==null){calcEl.innerHTML='<span class="muted">لا يوجد دليل سابق: سيُحفظ الرقم فقط</span>';return}const t=Math.round((v-c.prev+c.carry)*10)/10;if(t<0){calcEl.innerHTML=`<span class="warn">${ico('info')} الرقم أصغر من السابق!</span>`;return}calcEl.innerHTML=`${ico('drop')} <b>${num(t)}</b> طن ← ${ico('coins')} <b style="color:var(--sec)">${dh(bands(t).total+S().mfee)}</b>${t>80?'<br><span class="warn">رقم كبير جداً، تأكّد</span>':''}`};upd();
+  const upd=()=>{const v=nv(inp.value);if(v==null||Number.isNaN(v)){calcEl.innerHTML='<span class="muted">اكتب الرقم الظاهر في العداد</span>';return}if(c.prev==null){calcEl.innerHTML='<span class="muted">لا يوجد دليل سابق: سيُحفظ الرقم فقط</span>';return}const t=Math.round((v-c.prev+c.carry)*10)/10;if(t<0){calcEl.innerHTML=`<span class="warn">${ico('info')} الرقم أصغر من السابق!</span>`;return}calcEl.innerHTML=`${ico('drop')} <b>${num(t)}</b> طن ← ${ico('coins')} <b style="color:var(--sec)">${dh(bands(t).total+S().mfee)}</b>${t===0?`<br><span style="color:#6366f1;font-size:16px">${ico('bag')} العداد لم يتحرك: مراقبة العداد فقط، بدون غرامة</span>`:''}${t>80?'<br><span class="warn">رقم كبير جداً، تأكّد</span>':''}`};upd();
   inp.addEventListener('input',upd);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();save()}});
   const next=()=>{const L=sortFams(D.fam),i=L.findIndex(x=>x.id===roundId);for(let j=1;j<=L.length;j++){const g=L[(i+j)%L.length],b=status(g,month);if(!b||b.empty){roundId=g.id;render();return}}roundId=L[(i+1)%L.length].id;render();toast('انتهت جولة '+ms(month))};
   const save=()=>{const v=nv(inp.value);if(v==null||Number.isNaN(v)){toast('اكتب الرقم أولاً','warn');return}if(c.prev!=null&&v-c.prev+c.carry<0){toast('الرقم أصغر من السابق','warn');return}
@@ -1165,7 +1183,7 @@ function debtPages(L,o){
       const l1=a.join('، ')+'،',l2=b.join('، ');T(l1,xs[3]-mm(1.5),cy-mm(2),fit(l1,mw,2.6,600),600);T(l2,xs[3]-mm(1.5),cy+mm(2.2),fit(l2,mw,2.6,600),600)}
     T(x.pen?num(x.pen):'—',(xs[4]+xs[5])/2,cy,3,600,'center',x.pen?'#b00':'#888');
     T(x.owe?fmt2(x.owe):'0',(xs[5]+xs[6])/2,cy,3.6,800,'center',x.late?'#b00':'#000');
-    if(x.cr>0.005)T('تسبيق '+num(x.cr),(xs[6]+xs[7])/2,cy,fit('تسبيق '+num(x.cr),mm(18),2.5,700),700,'center','#0f766e');
+    if(awayNow(f))T('غائب',(xs[6]+xs[7])/2,cy+(x.cr>0.005?mm(2.4):0),2.6,700,'center','#4f46e5');if(x.cr>0.005)T('تسبيق '+num(x.cr),(xs[6]+xs[7])/2,cy-(awayNow(f)?mm(2):0),fit('تسبيق '+num(x.cr),mm(18),2.5,700),700,'center','#0f766e');
     y+=rh;line(Lx,y,R,y,1,'#bbb')});
   line(Lx,y,R,y,3);endPage(top);
   if(y+mm(34)>H-mm(16)){newPage();top=y}
@@ -1200,7 +1218,7 @@ function vPay(){let rows=[];D.fam.forEach(f=>bills(f).forEach(b=>rows.push({f,b}
   if(payShow==='open'||payShow==='late'||payShow==='due')show.sort((a,b)=>b.b.days-a.b.days);
   const chip=(k,lab,dots)=>`<button class="chip" type="button" data-ps="${k}" aria-pressed="${payShow===k}">${dots}${lab}</button>`;
   const list=payShow==='adv'?(crF.map(({f,cr})=>`<div class="prow"><span class="num" style="min-width:44px;height:44px;font-size:17px">${esc(f.num||'؟')}</span><div class="who"><b><a href="#fam-${esc(f.id)}" style="text-decoration:none">${esc(f.name)}</a></b><span class="muted">${f.auto!==false?'خصم تلقائي':'بدون خصم تلقائي'}</span></div><span class="pill" style="background:#0f766e">${ico('wallet')}${num(cr)}</span><button class="btn sm green" type="button" data-recv="${esc(f.id)}">${ico('coins')}</button></div>`).join('')||`<div class="empty">${ico('wallet')}لا توجد تسبيقات</div>`)
-   :(show.slice(0,300).map(({f,b})=>`<div class="prow"><span class="num" style="min-width:44px;height:44px;font-size:17px">${esc(f.num||'؟')}</span><div class="who"><b><a href="#fam-${esc(f.id)}" style="text-decoration:none">${esc(f.name)}</a></b><span class="muted">${ml(b.mo)}${b.paid?' · '+dmy(b.d)+(b.fromAdv>0.005?' · من التسبيق':''):b.late?' · '+b.days+' يوم':''}${b.part?' · أدّى '+num(b.got):''}</span></div><span class="pill s-${b.k}">${b.paid?ico(b.fromAdv>0.005?'wallet':'check'):''}${num(b.paid?b.amt:b.due)}${b.pen&&!b.paid?' '+ico('bell'):''}</span>${b.paid?`<button class="del" type="button" data-unpay="${esc(f.id)}|${b.mo}" aria-label="إلغاء الأداء">${ico('x')}</button>`:`<button class="btn green sm" type="button" data-pay="${esc(f.id)}|${b.mo}" aria-label="أدّى">${ico('check')}</button><button class="btn sm" type="button" data-recv="${esc(f.id)}" style="background:#0f766e" aria-label="استلام مبلغ">${ico('coins')}</button><button class="btn sm" type="button" data-rem="${esc(f.id)}" style="background:#16a34a" aria-label="تذكير">${ico('wa')}</button>`}</div>`).join('')||`<div class="empty">${ico('check')}لا شيء هنا</div>`);
+   :(show.slice(0,300).map(({f,b})=>`<div class="prow"><span class="num" style="min-width:44px;height:44px;font-size:17px">${esc(f.num||'؟')}</span><div class="who"><b><a href="#fam-${esc(f.id)}" style="text-decoration:none">${esc(f.name)}</a></b><span class="muted">${ml(b.mo)}${b.paid?' · '+dmy(b.d)+(b.fromAdv>0.005?' · من التسبيق':''):b.late?' · '+b.days+' يوم':''}${b.part?' · أدّى '+num(b.got):''}${exTxt(b)?' · '+ico('bag')+' '+exTxt(b):''}</span></div><span class="pill s-${b.k}">${b.paid?ico(b.fromAdv>0.005?'wallet':'check'):''}${num(b.paid?b.amt:b.due)}${b.pen&&!b.paid?' '+ico('bell'):''}</span>${b.paid?`<button class="del" type="button" data-unpay="${esc(f.id)}|${b.mo}" aria-label="إلغاء الأداء">${ico('x')}</button>`:`<button class="btn green sm" type="button" data-pay="${esc(f.id)}|${b.mo}" aria-label="أدّى">${ico('check')}</button><button class="btn sm" type="button" data-recv="${esc(f.id)}" style="background:#0f766e" aria-label="استلام مبلغ">${ico('coins')}</button><button class="btn sm" type="button" data-rem="${esc(f.id)}" style="background:#16a34a" aria-label="تذكير">${ico('wa')}</button>`}</div>`).join('')||`<div class="empty">${ico('check')}لا شيء هنا</div>`);
   return`<div class="stat3"><div class="sbox" style="--c:var(--red)">${ico('bell')}<b style="color:var(--red)">${late.length}</b><small>${num(sum(late))} متأخر</small></div><div class="sbox" style="--c:var(--amber)">${ico('clock')}<b>${due.length}</b><small>${num(sum(due))} ينتظر</small></div><div class="sbox" style="--c:var(--green)">${ico('coins')}<b style="color:var(--green)">${num(todayIn)}</b><small>استُلم اليوم</small></div></div>
   <div class="row" style="margin-bottom:12px"><button class="btn green big grow" type="button" id="recvany" style="width:auto">${ico('coins')}استلام مال</button><button class="btn big grow" type="button" data-debtlist style="width:auto;background:#334155">${ico('print')}طباعة لائحة الديون</button></div>
   <div class="chips" style="margin-bottom:12px">${chip('open','الكل','<i class="dot s-late"></i><i class="dot s-due"></i>')}${chip('late','متأخر','<i class="dot s-late"></i>')}${chip('due','ينتظر','<i class="dot s-due"></i>')}${chip('paid','أدّى','<i class="dot s-paid"></i>')}${chip('adv','تسبيقات '+(crF.length?'('+crF.length+')':''),ico('wallet'))}</div>
@@ -1326,7 +1344,7 @@ function vSettings(){const s=S(),b=D.meta.backup;
   <div class="card"><h2>${ico('download')}النسخة الاحتياطية</h2><p style="margin:0 0 6px">المعلومات محفوظة <b>في هذا الهاتف فقط</b>. كل شهر: أرسل نسخة على واتساب.</p><p class="muted" style="margin:0 0 10px">${b?ico('check')+' آخر نسخة: '+dmy(b)+' (قبل '+ago(b)+' يوم)':ico('info')+' لم تُحمَّل أي نسخة بعد'}</p>
    <div class="acts"><button class="act" type="button" id="bkshare" style="--c:#16a34a">${ico('wa')}إرسال</button><button class="act" type="button" id="bkdown">${ico('download')}تحميل</button><label class="act" style="cursor:pointer;--c:var(--amber)">${ico('upload')}استرجاع<input type="file" id="bkup" accept=".json,application/json" hidden></label></div></div>
   <div class="card"><h2>${ico('coins')}الأثمنة</h2><form class="form" id="sform"><div class="f2">${field('p1','ش1 درهم/طن','drop',`type="number" step="any" value="${s.p1}"`)}${field('p2','ش2 درهم/طن','drop',`type="number" step="any" value="${s.p2}"`)}${field('p3','ش3 درهم/طن','drop',`type="number" step="any" value="${s.p3}"`)}${field('b1','نهاية ش1 (طن)','chart',`type="number" step="any" value="${s.b1}"`)}${field('b2','نهاية ش2 (طن)','chart',`type="number" step="any" value="${s.b2}"`)}${field('mfee','مراقبة العداد (درهم)','meter',`type="number" step="any" value="${s.mfee}"`)}${field('late','الغرامة بعد (يوم)','clock',`type="number" step="1" value="${s.late}"`)}${field('fine','الغرامة (درهم)','bell',`type="number" step="any" value="${s.fine}"`)}${field('open','رصيد الصندوق في البداية','safe',`type="number" step="any" value="${s.open}"`)}${field('cashStart','تاريخ بداية حساب الصندوق (اختياري)','cal',`type="date" value="${esc(s.cashStart||'')}"`)}</div><p class="muted" style="margin:0;font-size:14px">${ico('info')} إذا بدأتم الصندوق من جديد: ضع التاريخ والمبلغ الموجود يومها. ما قبل التاريخ لا يُحسب في الصندوق.</p>${field('name','اسم الجمعية','home',`value="${esc(s.name)}"`)}
-   <p class="muted" style="margin:0" id="sex"></p><button class="btn big" type="submit">${ico('check')}حفظ</button></form></div>`}
+   <p class="muted" style="margin:0;font-size:14px">${ico('info')} مراقبة العداد يؤديها الجميع كل شهر. غرامة التأخير فقط لمن لم يؤدِّ <b>واستهلك الماء</b>. لا غرامة على الغائب (زر ${ico('bag')} في صفحة الأسرة) ولا على من لم يتحرك عداده.</p><p class="muted" style="margin:0" id="sex"></p><button class="btn big" type="submit">${ico('check')}حفظ</button></form></div>`}
 after.settings=()=>{document.querySelectorAll('[data-lmin]').forEach(b=>b.addEventListener('click',()=>{LOCK.mins=+b.dataset.lmin;saveLock();touch();render();toast('القفل بعد '+LOCK.mins+' دقيقة')}));
   $('#lchange').addEventListener('click',()=>showLock('old',null,'change'));$('#lrecnew').addEventListener('click',()=>showLock('old','أدخل الرمز الحالي لإنشاء رقم استرجاع جديد','newrec'));$('#lnow').addEventListener('click',lockNow);
 const fm=$('#sform'),ex=()=>{const s=S(),t=15;$('#sex').textContent=`مثال: ${t} طن = ${num(Math.min(t,s.b1))}×${num(s.p1)} + ${num(Math.max(0,Math.min(t,s.b2)-s.b1))}×${num(s.p2)} + ${num(s.mfee)} = ${dh(bands(t).total+s.mfee)}`};ex();
@@ -1334,7 +1352,7 @@ const fm=$('#sform'),ex=()=>{const s=S(),t=15;$('#sex').textContent=`مثال: $
   const backup=()=>{D.meta.backup=TODAY;persist();return new Blob([JSON.stringify({app:'water-association',...D,date:TODAY})],{type:'application/json'})};
   $('#bkdown').addEventListener('click',()=>{saveFile(`water-backup-${TODAY}.json`,backup());toast('حُمّلت النسخة');render()});
   $('#bkshare').addEventListener('click',async()=>{await shareFile(`water-backup-${TODAY}.json`,backup(),'نسخة احتياطية · '+S().name+' · '+dmy(TODAY));render()});
-  $('#bkup').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{const x=JSON.parse(await file.text());let nd;if(x&&x.v===2&&Array.isArray(x.fam))nd=fixDB(x);else if(x&&Array.isArray(x.members))nd=migrate(x);else throw 0;commit('تم الاسترجاع: '+nd.fam.length+' أسرة',()=>{D=nd})}catch(err){toast('هذا الملف ليس نسخة صحيحة','warn')}})};
+  $('#bkup').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;try{const x=JSON.parse(await file.text());let nd;if(x&&x.v===2&&Array.isArray(x.fam))nd=fixDB(x);else if(x&&Array.isArray(x.members))nd=migrate(x);else throw 0;commit('تم الاسترجاع: '+nd.fam.length+' أسرة',()=>{D=nd;feeMigrate()})}catch(err){toast('هذا الملف ليس نسخة صحيحة','warn')}})};
 
 /* ================= admin code (lock screen) ================= */
 const LKEY='water-lock',AKEY='water-act';
